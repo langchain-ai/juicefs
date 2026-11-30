@@ -19,6 +19,7 @@ package meta
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -27,6 +28,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/redis/go-redis/v9"
 )
 
 // redisFaultProxy sits between the client and Redis and injects the failures a
@@ -319,12 +322,15 @@ func TestRedisWriteReplaysAfterLostExecReply(t *testing.T) {
 func TestRedisOutageErrorClassification(t *testing.T) {
 	refused := &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}
 	reset := &net.OpError{Op: "read", Net: "tcp", Err: syscall.ECONNRESET}
+	// go-redis wraps it with the slot and node when a slot's master is offline.
+	failover := fmt.Errorf("%w: slot 13907 master Redis<node-0003-001:6379> is failed", redis.ErrClusterTopologyUnhealthy)
 	for _, tc := range []struct {
 		err        error
 		unsent     bool
 		connection bool
 	}{
 		{err: refused, unsent: true, connection: true},
+		{err: failover, unsent: true, connection: true},
 		{err: reset, connection: true},
 		{err: io.EOF, connection: true},
 		{err: errors.New("ERR wrong number of arguments"), unsent: false, connection: false},

@@ -69,7 +69,11 @@ func isUnsentRedisError(err error) bool {
 		errors.Is(err, syscall.ENETUNREACH) ||
 		errors.Is(err, redis.ErrPoolTimeout) ||
 		errors.Is(err, redis.ErrPoolExhausted) ||
-		errors.Is(err, redis.ErrClosed)
+		errors.Is(err, redis.ErrClosed) ||
+		// A cluster client returns this while choosing a node, before sending,
+		// when the topology marks the slot's master as not online (e.g. during
+		// a primary failover).
+		errors.Is(err, redis.ErrClusterTopologyUnhealthy)
 }
 
 // isRedisConnectionError reports whether err is a connection failure, sent or not.
